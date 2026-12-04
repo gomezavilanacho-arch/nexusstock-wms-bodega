@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusStock WMS · Control de Bodega</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #0f172a;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-2: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 45%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .header h1 { font-size: 1.5rem; color: #60a5fa; }
+    .header p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+    }
+    .badge.online {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi span { display: block; color: var(--muted); font-size: 0.82rem; margin-bottom: 6px; }
+    .kpi strong { font-size: 1.6rem; font-weight: 700; }
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .card h2 { font-size: 1.1rem; margin-bottom: 14px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-row { display: flex; gap: 8px; margin-top: 14px; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      font-size: 0.86rem;
+    }
+    .btn-primary { background: var(--accent); color: #fff; flex: 1; }
+    .btn-primary:hover { background: var(--accent-2); }
+    .btn-secondary { background: #334155; color: #e2e8f0; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .filters { display: flex; gap: 10px; flex-wrap: wrap; width: 100%; margin-bottom: 12px; }
+    .filters input, .filters select {
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.88rem;
+    }
+    .filters input { flex: 1; min-width: 180px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #1e293b; vertical-align: middle; }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    .status {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .st-ok { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .st-low { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    .st-zero { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .actions { display: flex; gap: 5px; flex-wrap: wrap; }
+    .btn-inc { background: rgba(16, 185, 129, 0.2); color: #34d399; padding: 5px 8px; }
+    .btn-dec { background: rgba(245, 158, 11, 0.2); color: #fbbf24; padding: 5px 8px; }
+    .btn-edit { background: rgba(59, 130, 246, 0.2); color: #60a5fa; padding: 5px 8px; }
+    .btn-del { background: rgba(239, 68, 68, 0.2); color: #f87171; padding: 5px 8px; }
+    .empty { text-align: center; color: var(--muted); padding: 28px 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>NexusStock WMS · Control de Bodega</h1>
+        <p>Gestión de inventario, movimientos de stock, alertas mínimas y persistencia local</p>
+      </div>
+      <div class="badges">
+        <span class="badge online">● Online · IIS</span>
+        <span class="badge">Azure Windows Server</span>
+        <span class="badge">CRUD + localStorage</span>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><span>SKUs registrados</span><strong id="kpiSkus">0</strong></div>
+      <div class="kpi"><span>Unidades en bodega</span><strong id="kpiUnits">0</strong></div>
+      <div class="kpi"><span>Alertas stock bajo</span><strong id="kpiLow">0</strong></div>
+      <div class="kpi"><span>Valor estimado (CLP)</span><strong id="kpiValue">$0</strong></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2 id="formTitle">Registrar ítem</h2>
+        <form id="itemForm">
+          <input type="hidden" id="editId" />
+          <div class="field">
+            <label for="sku">Código SKU *</label>
+            <input id="sku" placeholder="Ej: BOD-001" required />
+          </div>
+          <div class="field">
+            <label for="name">Producto / Insumo *</label>
+            <input id="name" placeholder="Ej: Caja plástica reforzada" required />
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="category">Categoría *</label>
+              <select id="category">
+                <option value="Insumos">Insumos</option>
+                <option value="Embalaje">Embalaje</option>
+                <option value="Electrónica">Electrónica</option>
+                <option value="Herramientas">Herramientas</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="price">Precio unit. (CLP)</label>
+              <input id="price" type="number" min="0" value="4500" required />
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="stock">Stock actual *</label>
+              <input id="stock" type="number" min="0" value="15" required />
+            </div>
+            <div class="field">
+              <label for="minStock">Stock mínimo *</label>
+              <input id="minStock" type="number" min="0" value="6" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="location">Ubicación en bodega *</label>
+            <input id="location" placeholder="Ej: Pasillo A - Rack 1" required />
+          </div>
+          <div class="btn-row">
+            <button type="submit" class="btn-primary" id="saveBtn">Guardar ítem</button>
+            <button type="button" class="btn-secondary" id="clearBtn">Limpiar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <h2>Inventario en bodega</h2>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn-secondary" id="exportBtn">Exportar CSV</button>
+            <button type="button" class="btn-secondary" id="demoBtn">Cargar demo</button>
+          </div>
+        </div>
+        <div class="filters">
+          <input id="searchInput" placeholder="Buscar por SKU, producto o ubicación..." />
+          <select id="statusFilter">
+            <option value="ALL">Todos los estados</option>
+            <option value="NORMAL">Normal</option>
+            <option value="LOW">Stock bajo</option>
+            <option value="ZERO">Sin stock</option>
+          </select>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Producto</th>
+                <th>Categoría</th>
+                <th>Stock</th>
+                <th>Mín.</th>
+                <th>Precio</th>
+                <th>Ubicación</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "nexusstock_wms_items_v1";
+    let memoryFallback = [];
+
+    function makeId() {
+      return "id_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+    }
+
+    function loadItems() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return memoryFallback;
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : memoryFallback;
+      } catch (_) {
+        return memoryFallback;
+      }
+    }
+
+    function saveItems(items) {
+      memoryFallback = items;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch (_) {}
+    }
+
+    function getStatus(item) {
+      if (item.stock <= 0) return "ZERO";
+      if (item.stock <= item.minStock) return "LOW";
+      return "NORMAL";
+    }
+
+    function formatClp(val) {
+      return "$" + Number(val || 0).toLocaleString("es-CL");
+    }
+
+    function render() {
+      const items = loadItems();
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const st = document.getElementById("statusFilter").value;
+
+      const totalSkus = items.length;
+      const totalUnits = items.reduce((acc, i) => acc + Number(i.stock || 0), 0);
+      const lowAlerts = items.filter(i => {
+        const s = getStatus(i);
+        return s === "LOW" || s === "ZERO";
+      }).length;
+      const estValue = items.reduce((acc, i) => acc + Number(i.stock || 0) * Number(i.price || 0), 0);
+
+      document.getElementById("kpiSkus").textContent = totalSkus;
+      document.getElementById("kpiUnits").textContent = totalUnits;
+      document.getElementById("kpiLow").textContent = lowAlerts;
+      document.getElementById("kpiValue").textContent = formatClp(estValue);
+
+      const filtered = items.filter(i => {
+        const status = getStatus(i);
+        if (st !== "ALL" && status !== st) return false;
+        if (!q) return true;
+        return (
+          String(i.sku).toLowerCase().includes(q) ||
+          String(i.name).toLowerCase().includes(q) ||
+          String(i.location).toLowerCase().includes(q) ||
+          String(i.category).toLowerCase().includes(q)
+        );
+      });
+
+      const tbody = document.getElementById("inventoryBody");
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="empty">No hay ítems que coincidan con el filtro.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => {
+        const status = getStatus(item);
+        const badgeHtml =
+          status === "ZERO"
+            ? '<span class="status st-zero">Sin stock</span>'
+            : status === "LOW"
+            ? '<span class="status st-low">Stock bajo</span>'
+            : '<span class="status st-ok">Normal</span>';
+
+        return `
+          <tr>
+            <td><strong>${item.sku}</strong></td>
+            <td>${item.name}</td>
+            <td>${item.category}</td>
+            <td><strong>${item.stock}</strong></td>
+            <td>${item.minStock}</td>
+            <td>${formatClp(item.price)}</td>
+            <td>${item.location}</td>
+            <td>${badgeHtml}</td>
+            <td>
+              <div class="actions">
+                <button class="btn-inc" onclick="adjustStock('${item.id}', 1)">+1</button>
+                <button class="btn-dec" onclick="adjustStock('${item.id}', -1)">-1</button>
+                <button class="btn-edit" onclick="editItem('${item.id}')">Editar</button>
+                <button class="btn-del" onclick="deleteItem('${item.id}')">Borrar</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function resetForm() {
+      document.getElementById("editId").value = "";
+      document.getElementById("formTitle").textContent = "Registrar ítem";
+      document.getElementById("saveBtn").textContent = "Guardar ítem";
+      document.getElementById("itemForm").reset();
+      document.getElementById("price").value = 4500;
+      document.getElementById("stock").value = 15;
+      document.getElementById("minStock").value = 6;
+    }
+
+    window.adjustStock = function(id, delta) {
+      const items = loadItems();
+      const target = items.find(i => i.id === id);
+      if (!target) return;
+      target.stock = Math.max(0, Number(target.stock || 0) + delta);
+      saveItems(items);
+      render();
+    };
+
+    window.editItem = function(id) {
+      const items = loadItems();
+      const target = items.find(i => i.id === id);
+      if (!target) return;
+      document.getElementById("editId").value = target.id;
+      document.getElementById("sku").value = target.sku;
+      document.getElementById("name").value = target.name;
+      document.getElementById("category").value = target.category;
+      document.getElementById("price").value = target.price;
+      document.getElementById("stock").value = target.stock;
+      document.getElementById("minStock").value = target.minStock;
+      document.getElementById("location").value = target.location;
+      document.getElementById("formTitle").textContent = "Editar ítem";
+      document.getElementById("saveBtn").textContent = "Actualizar ítem";
+    };
+
+    window.deleteItem = function(id) {
+      const items = loadItems();
+      const target = items.find(i => i.id === id);
+      if (!target) return;
+      if (!window.confirm(`¿Eliminar "${target.name}" (${target.sku})?`)) return;
+      const next = items.filter(i => i.id !== id);
+      saveItems(next);
+      render();
+    };
+
+    document.getElementById("itemForm").addEventListener("submit", function(e) {
+      e.preventDefault();
+      const editId = document.getElementById("editId").value;
+      const sku = document.getElementById("sku").value.trim();
+      const name = document.getElementById("name").value.trim();
+      const category = document.getElementById("category").value;
+      const price = Math.max(0, Number(document.getElementById("price").value || 0));
+      const stock = Math.max(0, Number(document.getElementById("stock").value || 0));
+      const minStock = Math.max(0, Number(document.getElementById("minStock").value || 0));
+      const location = document.getElementById("location").value.trim();
+
+      if (!sku || !name || !location) return;
+
+      const items = loadItems();
+      if (editId) {
+        const idx = items.findIndex(i => i.id === editId);
+        if (idx !== -1) {
+          items[idx] = { ...items[idx], sku, name, category, price, stock, minStock, location };
+        }
+      } else {
+        items.push({ id: makeId(), sku, name, category, price, stock, minStock, location });
+      }
+
+      saveItems(items);
+      resetForm();
+      render();
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", resetForm);
+    document.getElementById("searchInput").addEventListener("input", render);
+    document.getElementById("statusFilter").addEventListener("change", render);
+
+    document.getElementById("demoBtn").addEventListener("click", function() {
+      const demo = [
+        { id: makeId(), sku: "BOD-101", name: "Cinta embalaje 48mm", category: "Embalaje", stock: 28, minStock: 10, price: 1890, location: "Pasillo A - Rack 1" },
+        { id: makeId(), sku: "BOD-102", name: "Sensor DHT22 industrial", category: "Electrónica", stock: 4, minStock: 6, price: 6990, location: "Pasillo C - Gaveta 2" },
+        { id: makeId(), sku: "BOD-103", name: "Guantes nitrilo caja x100", category: "Insumos", stock: 18, minStock: 8, price: 8500, location: "Pasillo B - Estante 4" },
+        { id: makeId(), sku: "BOD-104", name: "Film stretch pallet", category: "Embalaje", stock: 0, minStock: 5, price: 12900, location: "Zona Carga - Rack 2" }
+      ];
+      saveItems(demo);
+      render();
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", function() {
+      const items = loadItems();
+      const header = ["SKU", "Producto", "Categoria", "Stock", "Minimo", "Precio", "Ubicacion"];
+      const rows = items.map(i => [i.sku, i.name, i.category, i.stock, i.minStock, i.price, i.location]);
+      const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "nexusstock_inventario.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    render();
+  </script>
+</body>
+</html>
